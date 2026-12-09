@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BohnenWerk Vertriebs-Dashboard</title>
+<style>
+  body { margin: 0; padding: 16px; background: #fff; color: #222; font-family: system-ui, Arial, sans-serif; }
+  h1 { font-size: 1.4rem; margin: 0 0 4px; }
+  .stand { color: #666; margin-bottom: 16px; }
+  .kacheln { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+  .kachel { border: 1px solid #ddd; border-radius: 10px; padding: 16px; background: #fafafa; }
+  .kachel .label { color: #666; font-size: .9rem; }
+  .kachel .zahl { font-size: 2rem; font-weight: 700; margin-top: 4px; }
+  h2 { font-size: 1.1rem; margin: 24px 0 8px; }
+  .zeile { margin-bottom: 12px; }
+  .kopf { display: flex; justify-content: space-between; gap: 8px; font-size: .95rem; margin-bottom: 4px; }
+  .spur { background: #eee; border-radius: 6px; height: 14px; overflow: hidden; }
+  .balken { background: #6b4226; height: 100%; border-radius: 6px; }
+  .fehler { border: 1px solid #c33; background: #fdecec; color: #900; padding: 12px; border-radius: 8px; }
+</style>
+</head>
+<body>
+<h1>Vertriebs-Dashboard BohnenWerk GmbH</h1>
+<div class="stand">Stand der Daten: <span id="stand">–</span></div>
+<div id="inhalt"></div>
+<script>
+const OFFEN = ["Neu", "Kontaktiert", "Angebot"];
+const euro = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
+const zahl = n => new Intl.NumberFormat("de-DE").format(n);
+fetch("daten.json", { cache: "no-store" })
+  .then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+  .then(d => {
+    const liste = Array.isArray(d.status) ? d.status : [];
+    document.getElementById("stand").textContent = d.stand ?? "unbekannt";
+    const offen = liste.filter(s => OFFEN.includes(s.Status));
+    const leads = offen.reduce((a, s) => a + Number(s.count_Name || 0), 0);
+    const wert = offen.reduce((a, s) => a + Number(s.sum_Wert || 0), 0);
+    const ang = liste.filter(s => s.Status === "Angebot").reduce((a, s) => a + Number(s.count_Name || 0), 0);
+    const max = Math.max(1, ...liste.map(s => Number(s.count_Name || 0)));
+    const kachel = (label, w) => `<div class="kachel"><div class="label">${label}</div><div class="zahl">${w}</div></div>`;
+    const balken = liste.map(s => {
+      const c = Number(s.count_Name || 0);
+      const b = Math.round(c / max * 100);
+      return `<div class="zeile"><div class="kopf"><strong>${s.Status}</strong><span>${zahl(c)} · ${euro.format(Number(s.sum_Wert || 0))}</span></div><div class="spur"><div class="balken" style="width:${b}%"></div></div></div>`;
+    }).join("");
+    document.getElementById("inhalt").innerHTML =
+      `<div class="kacheln">${kachel("Leads offen", zahl(leads))}${kachel("Wert offen", euro.format(wert))}${kachel("Angebote", zahl(ang))}</div><h2>Je Status</h2>${balken}`;
+  })
+  .catch(() => {
+    document.getElementById("inhalt").innerHTML =
+      `<div class="fehler">Die Zahlen konnten nicht geladen werden. Bitte prüfen, ob die Datei daten.json im selben Ordner liegt, und die Seite neu laden.</div>`;
+  });
+</script>
+</body>
+</html>
